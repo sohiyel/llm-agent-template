@@ -1,0 +1,57 @@
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: infra/docker/backend.Dockerfile
+    command: uvicorn backend.api.main:app --host 0.0.0.0 --port 8000 --reload
+    env_file:
+      - ../../.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    ports:
+      - "8001:8000"
+    volumes:
+      - ../../backend:/app/backend
+    depends_on:
+      - db
+      - vector-db
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: infra/docker/frontend.Dockerfile
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8001
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../../frontend:/app
+    depends_on:
+      - backend
+
+  db:
+    image: ankane/pgvector
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-agent}
+    ports:
+      - "${DB_EXTERNAL_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+  vector-db:
+    image: ankane/pgvector
+    environment:
+      POSTGRES_USER: ${VECTOR_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${VECTOR_DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${VECTOR_DB_NAME:-vector}
+    ports:
+      - "${VECTOR_DB_EXTERNAL_PORT:-6432}:5432"
+    volumes:
+      - vector-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:
+  vector-data:
